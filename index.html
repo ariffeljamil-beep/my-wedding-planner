@@ -1,0 +1,1655 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Wedding Planner — Supabase Edition</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    :root {
+      --bg: #FAF8F5;
+      --surface: #FFFFFF;
+      --ink: #2F3640;
+      --muted: #6E7681;
+      --border: #E7E1D8;
+      --gold: #C5A059;
+      --sage: #8DA399;
+      --danger: #C95B5B;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+    .serif { font-family: 'Playfair Display', serif; }
+    .hidden { display: none !important; }
+
+    .auth-wrap { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+    .auth-card { width: 100%; max-width: 420px; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 32px; box-shadow: 0 12px 32px rgba(47,54,64,0.06); }
+    .auth-card h1 { font-size: 1.7rem; margin-bottom: 6px; }
+    .auth-card p { color: var(--muted); font-size: 0.9rem; margin-bottom: 20px; }
+
+    .app-shell { display: flex; min-height: 100vh; }
+    .sidebar { width: 250px; background: var(--surface); border-right: 1px solid var(--border); padding: 22px 16px; display: flex; flex-direction: column; gap: 18px; }
+    .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; }
+    .brand-badge { width: 38px; height: 38px; border-radius: 11px; background: #F5EFE4; color: var(--gold); display: grid; place-items: center; }
+    .nav-list { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+    .nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; cursor: pointer; color: var(--muted); font-weight: 500; font-size: 0.92rem; }
+    .nav-item.active, .nav-item:hover { background: #F5EFE4; color: var(--ink); }
+    .sidebar-footer { margin-top: auto; border-top: 1px solid var(--border); padding-top: 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+    .main { flex: 1; padding: 26px; max-width: 1200px; margin: 0 auto; width: 100%; }
+    .topbar { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; margin-bottom: 22px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .kpi-card, .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 18px; }
+    .kpi-label { font-size: 0.82rem; color: var(--muted); }
+    .kpi-value { font-size: 1.45rem; font-weight: 700; margin-top: 6px; }
+    .progress-track { height: 8px; background: #EFEAE2; border-radius: 999px; overflow: hidden; margin-top: 10px; }
+    .progress-fill { height: 100%; background: var(--sage); transition: width 0.25s; }
+
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .toolbar-filters { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; }
+    .form-control { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 0.92rem; background: #FFFDF9; color: var(--ink); }
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-size: 0.83rem; font-weight: 600; margin-bottom: 5px; }
+    .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 10px 14px; border-radius: 10px; border: 1px solid transparent; font-weight: 600; font-size: 0.88rem; cursor: pointer; text-decoration: none; }
+    .btn-primary { background: var(--ink); color: #FFF; }
+    .btn-outline { background: transparent; border-color: var(--border); color: var(--ink); }
+    .btn-danger { background: #FBEAEA; color: var(--danger); }
+    .btn-sm { padding: 6px 10px; font-size: 0.8rem; }
+    .btn-shopee { background: #FFF1EB; color: #EE4D2D; border-color: #FFD4C4; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { padding: 11px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.74rem; font-weight: 600; background: #F2ECE1; color: var(--ink); }
+    .badge-ok { background: #E5F0EA; color: #2F6B4F; }
+
+    /* Islamic Wedding Hero & Visi-Misi Card on Dashboard */
+    .islamic-hero {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, #2C3531 0%, #3E4C46 55%, #55665E 100%);
+      color: #FAF8F5;
+      border-radius: 20px;
+      padding: 26px 24px;
+      margin-bottom: 18px;
+      border: 1px solid rgba(197, 160, 89, 0.35);
+      box-shadow: 0 14px 30px rgba(44, 53, 49, 0.14);
+      text-align: center;
+    }
+    .islamic-hero::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      opacity: 0.08;
+      background-image: radial-gradient(circle at 20% 20%, #C5A059 1.5px, transparent 1.5px),
+                        radial-gradient(circle at 80% 80%, #C5A059 1.5px, transparent 1.5px);
+      background-size: 28px 28px;
+      pointer-events: none;
+    }
+    .islamic-bismillah {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.05rem;
+      letter-spacing: 0.04em;
+      color: #E5C886;
+      margin-bottom: 6px;
+    }
+    .islamic-couple {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.85rem;
+      font-weight: 700;
+      line-height: 1.2;
+      margin-bottom: 6px;
+    }
+    .islamic-meta {
+      font-size: 0.86rem;
+      color: rgba(250, 248, 245, 0.85);
+      margin-bottom: 14px;
+    }
+    .islamic-countdown-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(197, 160, 89, 0.22);
+      border: 1px solid rgba(229, 200, 134, 0.55);
+      color: #F6E3B4;
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-bottom: 14px;
+    }
+    .islamic-quote {
+      max-width: 620px;
+      margin: 0 auto;
+      font-size: 0.82rem;
+      line-height: 1.55;
+      color: rgba(250, 248, 245, 0.88);
+      font-style: italic;
+      border-top: 1px solid rgba(229, 200, 134, 0.28);
+      padding-top: 12px;
+    }
+    .dash-vm-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .dash-vm-card {
+      background: linear-gradient(155deg, var(--surface) 0%, #FAF6EE 100%);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--gold);
+      border-radius: 16px;
+      padding: 18px;
+    }
+    .dash-vm-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .dash-vm-text {
+      font-size: 0.9rem;
+      line-height: 1.6;
+      color: var(--ink);
+      white-space: pre-line;
+    }
+
+    /* Mobile header & bottom navigation */
+    .mobile-topbar { display: none; }
+    .bottom-nav { display: none; }
+
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(27,31,36,0.45); display: grid; place-items: center; padding: 16px; z-index: 50; }
+    .modal-card { width: 100%; max-width: 540px; background: var(--surface); border-radius: 18px; padding: 22px; border: 1px solid var(--border); max-height: 90vh; overflow-y: auto; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .toast { position: fixed; bottom: 20px; right: 20px; background: var(--ink); color: #FFF; padding: 12px 16px; border-radius: 12px; font-size: 0.88rem; z-index: 100; box-shadow: 0 10px 24px rgba(0,0,0,0.18); }
+
+    @media (max-width: 820px) {
+      body { background: radial-gradient(circle at top, #F6EFE2 0%, var(--bg) 48%); }
+      .app-shell { flex-direction: column; padding-bottom: 84px; }
+      .sidebar { display: none; }
+      .topbar { display: none; }
+
+      .mobile-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        padding: 12px 16px;
+        background: rgba(255, 255, 255, 0.88);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-bottom: 1px solid var(--border);
+      }
+      .mobile-topbar-title { font-size: 1.15rem; line-height: 1.15; }
+      .mobile-topbar-sub { font-size: 0.72rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 175px; }
+
+      .main { padding: 14px 14px 20px; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+      .kpi-card { padding: 14px; border-radius: 16px; box-shadow: 0 4px 14px rgba(47, 54, 64, 0.04); }
+      .kpi-label { font-size: 0.74rem; }
+      .kpi-value { font-size: 1.12rem; margin-top: 4px; }
+      .panel { padding: 14px; border-radius: 16px; }
+      .islamic-hero { padding: 20px 16px; border-radius: 18px; margin-bottom: 14px; }
+      .islamic-couple { font-size: 1.45rem; }
+      .islamic-quote { font-size: 0.78rem; }
+      .dash-vm-grid { grid-template-columns: 1fr; gap: 10px; margin-bottom: 14px; }
+      .toolbar { flex-direction: column; align-items: stretch; }
+      .toolbar-filters { flex-direction: column; }
+      .toolbar-filters .form-control { max-width: none !important; }
+      .form-control { font-size: 16px; } /* mencegah auto-zoom iOS Safari */
+      .form-row-2 { grid-template-columns: 1fr; }
+
+      th, td { padding: 10px 8px; font-size: 0.82rem; white-space: nowrap; }
+      .btn { min-height: 40px; }
+      .btn-sm { min-height: 36px; }
+
+      .modal-backdrop { align-items: flex-end; padding: 0; }
+      .modal-card { max-width: 100%; border-radius: 22px 22px 0 0; padding: 20px 18px 28px; max-height: 88vh; }
+
+      .bottom-nav {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 40;
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border-top: 1px solid var(--border);
+        padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+        box-shadow: 0 -6px 24px rgba(47, 54, 64, 0.07);
+      }
+      .bottom-nav-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        padding: 6px 2px;
+        border-radius: 12px;
+        color: var(--muted);
+        font-size: 0.66rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .bottom-nav-item.active { background: #F5EFE4; color: var(--ink); }
+      .toast { left: 14px; right: 14px; bottom: calc(78px + env(safe-area-inset-bottom)); text-align: center; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- AUTH -->
+  <section id="auth-view" class="auth-wrap">
+    <div class="auth-card">
+      <h1 class="serif">My Wedding Planner</h1>
+      <p>Masuk menggunakan akun Supabase Auth untuk mengelola pernikahan Anda.</p>
+      <form id="form-auth" onsubmit="handleAuthSubmit(event)">
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="auth-email" class="form-control" required placeholder="nama@email.com">
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="auth-password" class="form-control" required minlength="6" placeholder="Minimal 6 karakter">
+        </div>
+        <div style="display:flex; gap:8px; margin-top:16px;">
+          <button type="submit" id="btn-auth-submit" class="btn btn-primary" style="flex:1;">Masuk</button>
+          <button type="button" id="btn-auth-mode" class="btn btn-outline" onclick="toggleAuthMode()">Daftar</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- APP -->
+  <div id="app-view" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-badge"><i data-lucide="sparkles" style="width:20px;"></i></div>
+        <div>
+          <div class="serif" style="font-weight:700;">My Wedding</div>
+          <small style="color:var(--muted);">Supabase + Pages</small>
+        </div>
+      </div>
+      <ul class="nav-list">
+        <li class="nav-item active" data-page="dashboard" onclick="navigateTo('dashboard')"><i data-lucide="layout-dashboard" style="width:17px;"></i> Dashboard</li>
+        <li class="nav-item" data-page="seserahan" onclick="navigateTo('seserahan')"><i data-lucide="gift" style="width:17px;"></i> Seserahan &amp; Mahar</li>
+        <li class="nav-item" data-page="finance" onclick="navigateTo('finance')"><i data-lucide="wallet" style="width:17px;"></i> Keuangan</li>
+        <li class="nav-item" data-page="checklist" onclick="navigateTo('checklist')"><i data-lucide="check-square" style="width:17px;"></i> Persiapan</li>
+        <li class="nav-item" data-page="berkas" onclick="navigateTo('berkas')"><i data-lucide="file-check-2" style="width:17px;"></i> Berkas Nikah</li>
+        <li class="nav-item" data-page="guests" onclick="navigateTo('guests')"><i data-lucide="users" style="width:17px;"></i> Tamu &amp; Undangan</li>
+        <li class="nav-item" data-page="vendors" onclick="navigateTo('vendors')"><i data-lucide="store" style="width:17px;"></i> Vendor</li>
+        <li class="nav-item" data-page="visimisi" onclick="navigateTo('visimisi')"><i data-lucide="heart-handshake" style="width:17px;"></i> Visi &amp; Misi</li>
+        <li class="nav-item" data-page="settings" onclick="navigateTo('settings')"><i data-lucide="settings" style="width:17px;"></i> Pengaturan</li>
+      </ul>
+      <div class="sidebar-footer">
+        <div style="overflow:hidden;">
+          <div id="user-email" style="font-size:0.8rem; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">-</div>
+          <small style="color:var(--muted);">Authenticated</small>
+        </div>
+        <button class="btn btn-outline btn-sm" onclick="handleLogout()"><i data-lucide="log-out" style="width:15px;"></i></button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <!-- MOBILE STICKY HEADER -->
+      <div class="mobile-topbar">
+        <div style="display:flex; align-items:center; gap:9px; min-width:0;">
+          <div class="brand-badge" style="width:32px; height:32px; border-radius:10px; flex-shrink:0;">
+            <i data-lucide="sparkles" style="width:16px;"></i>
+          </div>
+          <div style="min-width:0;">
+            <div class="serif mobile-topbar-title" id="mobile-page-title">Dashboard</div>
+            <div class="mobile-topbar-sub" id="mobile-countdown">Siap</div>
+          </div>
+        </div>
+        <div style="display:flex; gap:6px; flex-shrink:0;">
+          <button class="btn btn-outline btn-sm" onclick="navigateTo(AppState.currentPage, true)" aria-label="Refresh">
+            <i data-lucide="refresh-cw" style="width:14px;"></i>
+          </button>
+          <button class="btn btn-outline btn-sm" onclick="handleLogout()" aria-label="Keluar">
+            <i data-lucide="log-out" style="width:14px;"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="topbar">
+        <div>
+          <h2 class="serif" id="page-title">Dashboard</h2>
+          <small style="color:var(--muted);" id="couple-subtitle">Ringkasan pernikahan Anda</small>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <span class="badge" id="countdown-badge">Hitung mundur siap</span>
+          <button class="btn btn-outline btn-sm" onclick="navigateTo(AppState.currentPage, true)">
+            <i data-lucide="refresh-cw" style="width:15px;"></i> Refresh
+          </button>
+        </div>
+      </div>
+
+      <!-- DASHBOARD -->
+      <section id="page-dashboard">
+        <!-- HERO BERNUANSA WEDDING ISLAMI -->
+        <div class="islamic-hero">
+          <div class="islamic-bismillah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
+          <div class="islamic-couple" id="dash-hero-couple">My Wedding</div>
+          <div class="islamic-meta" id="dash-hero-meta">Menuju Akad &amp; Walimatul Urs</div>
+          <div class="islamic-countdown-pill">
+            <i data-lucide="calendar-heart" style="width:15px;"></i>
+            <span id="dash-hero-countdown">Hitung mundur siap</span>
+          </div>
+          <p class="islamic-quote">
+            “Dan di antara tanda-tanda kekuasaan-Nya ialah Dia menciptakan untukmu pasangan-pasangan dari jenismu sendiri, supaya kamu cenderung dan merasa tenteram kepadanya...” <br><strong>(QS. Ar-Rum: 21)</strong>
+          </p>
+        </div>
+
+        <!-- VISI & MISI PERNIKAHAN DI DASHBOARD -->
+        <div class="dash-vm-grid">
+          <div class="dash-vm-card">
+            <div class="dash-vm-title">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <i data-lucide="sparkles" style="width:16px; color:var(--gold);"></i>
+                <h3 class="serif" style="font-size:1.05rem;">Visi Pernikahan</h3>
+              </div>
+              <button class="btn btn-outline btn-sm" onclick="navigateTo('visimisi')">Edit</button>
+            </div>
+            <p class="dash-vm-text" id="dash-vm-vision">Belum ada visi yang ditulis. Klik Edit untuk menambahkan visi rumah tangga Anda.</p>
+          </div>
+          <div class="dash-vm-card">
+            <div class="dash-vm-title">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <i data-lucide="heart-handshake" style="width:16px; color:var(--gold);"></i>
+                <h3 class="serif" style="font-size:1.05rem;">Misi Pernikahan</h3>
+              </div>
+              <button class="btn btn-outline btn-sm" onclick="navigateTo('visimisi')">Edit</button>
+            </div>
+            <p class="dash-vm-text" id="dash-vm-mission">Belum ada misi yang ditulis. Klik Edit untuk menambahkan misi rumah tangga Anda.</p>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">Total Pemasukan</div><div class="kpi-value" id="dash-income">Rp 0</div></div>
+          <div class="kpi-card"><div class="kpi-label">Total Pengeluaran</div><div class="kpi-value" id="dash-expense">Rp 0</div></div>
+          <div class="kpi-card"><div class="kpi-label">Saldo Tersedia</div><div class="kpi-value" id="dash-balance">Rp 0</div></div>
+          <div class="kpi-card">
+            <div class="kpi-label">Kesiapan Seserahan &amp; Mahar</div>
+            <div class="kpi-value" id="dash-ssr-pct">0%</div>
+            <div class="progress-track"><div class="progress-fill" id="dash-ssr-bar" style="width:0%"></div></div>
+          </div>
+        </div>
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">Target Anggaran</div><div class="kpi-value" id="dash-budget">Rp 0</div><small style="color:var(--muted);" id="dash-budget-rem">Sisa: Rp 0</small></div>
+          <div class="kpi-card">
+            <div class="kpi-label">Progres Persiapan</div>
+            <div class="kpi-value" id="dash-chk-pct">0%</div>
+            <div class="progress-track"><div class="progress-fill" id="dash-chk-bar" style="width:0%"></div></div>
+          </div>
+          <div class="kpi-card"><div class="kpi-label">Estimasi Catering</div><div class="kpi-value" id="dash-catering-pax">0 Pax</div><small style="color:var(--muted);" id="dash-catering-cost">Rp 0</small></div>
+          <div class="kpi-card"><div class="kpi-label">Sisa Tagihan Vendor</div><div class="kpi-value" id="dash-vnd-rem">Rp 0</div><small style="color:var(--muted);" id="dash-vnd-count">0 vendor</small></div>
+        </div>
+        <div class="panel">
+          <div class="toolbar">
+            <h3 class="serif">5 Transaksi Terbaru</h3>
+            <button class="btn btn-outline btn-sm" onclick="navigateTo('finance')">Lihat Semua</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Tanggal</th><th>Tipe</th><th>Deskripsi</th><th style="text-align:right;">Nominal</th></tr></thead>
+              <tbody id="dash-recent-tx"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SESERAHAN -->
+      <section id="page-seserahan" class="hidden">
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">Total Item</div><div class="kpi-value" id="ssr-total">0</div></div>
+          <div class="kpi-card"><div class="kpi-label">Progres Siap</div><div class="kpi-value" id="ssr-pct">0%</div></div>
+          <div class="kpi-card"><div class="kpi-label">Estimasi Biaya</div><div class="kpi-value" id="ssr-est">Rp 0</div></div>
+          <div class="kpi-card"><div class="kpi-label">Biaya Aktual</div><div class="kpi-value" id="ssr-act">Rp 0</div></div>
+        </div>
+        <div class="panel">
+          <div class="toolbar">
+            <div class="toolbar-filters">
+              <input type="text" id="ssr-search" class="form-control" style="max-width:210px;" placeholder="Cari item / kategori / PJ..." oninput="renderSeserahan()">
+              <select id="ssr-filter-type" class="form-control" style="max-width:145px;" onchange="renderSeserahan()">
+                <option value="ALL">Semua Tipe</option>
+                <option value="SESERAHAN">Seserahan</option>
+                <option value="MAHAR">Mahar</option>
+              </select>
+              <select id="ssr-filter-status" class="form-control" style="max-width:145px;" onchange="renderSeserahan()">
+                <option value="ALL">Semua Status</option>
+                <option value="BELUM">BELUM</option>
+                <option value="PROSES">PROSES</option>
+                <option value="SIAP">SIAP</option>
+              </select>
+              <select id="ssr-filter-method" class="form-control" style="max-width:170px;" onchange="renderSeserahan()">
+                <option value="ALL">Semua Metode</option>
+                <option value="ONLINE">Online (Shopee)</option>
+                <option value="OFFLINE">Offline (Toko)</option>
+                <option value="BELUM_DITENTUKAN">Belum Ditentukan</option>
+              </select>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="openSeserahanModal()">+ Tambah Item</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Siap</th><th>Tipe</th><th>Item &amp; Rincian</th><th>Qty &amp; PJ</th><th>Metode &amp; Link</th><th style="text-align:right;">Estimasi</th><th style="text-align:right;">Aktual</th><th>Status</th><th>Aksi</th></tr></thead>
+              <tbody id="ssr-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- KEUANGAN -->
+      <section id="page-finance" class="hidden">
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">Total Pemasukan</div><div class="kpi-value" id="fin-income">Rp 0</div></div>
+          <div class="kpi-card"><div class="kpi-label">Total Pengeluaran</div><div class="kpi-value" id="fin-expense">Rp 0</div></div>
+          <div class="kpi-card"><div class="kpi-label">Saldo Bersih</div><div class="kpi-value" id="fin-balance">Rp 0</div></div>
+        </div>
+        <div class="panel">
+          <div class="toolbar">
+            <div class="toolbar-filters">
+              <input type="text" id="fin-search" class="form-control" style="max-width:220px;" placeholder="Cari transaksi..." oninput="renderFinance()">
+              <select id="fin-filter-type" class="form-control" style="max-width:170px;" onchange="renderFinance()">
+                <option value="ALL">Semua Tipe</option>
+                <option value="PEMASUKAN">Pemasukan</option>
+                <option value="PENGELUARAN">Pengeluaran</option>
+              </select>
+              <select id="fin-filter-method" class="form-control" style="max-width:175px;" onchange="renderFinance()">
+                <option value="ALL">Semua Metode</option>
+                <option value="Transfer Bank">Transfer Bank</option>
+                <option value="Tunai">Tunai</option>
+                <option value="E-Wallet">E-Wallet</option>
+                <option value="Kartu Kredit">Kartu Kredit</option>
+              </select>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-outline btn-sm" onclick="exportCSV('finance_transactions', AppState.transactions)">Ekspor CSV</button>
+              <button class="btn btn-primary btn-sm" onclick="openTxModal()">+ Tambah Transaksi</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Tanggal</th><th>Tipe</th><th>Deskripsi</th><th>Vendor &amp; Metode</th><th style="text-align:right;">Nominal</th><th>Aksi</th></tr></thead>
+              <tbody id="fin-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- PERSIAPAN -->
+      <section id="page-checklist" class="hidden">
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">Total Tugas</div><div class="kpi-value" id="chk-total">0</div></div>
+          <div class="kpi-card"><div class="kpi-label">Selesai</div><div class="kpi-value" id="chk-done">0</div></div>
+          <div class="kpi-card">
+            <div class="kpi-label">Progres Persiapan</div>
+            <div class="kpi-value" id="chk-pct">0%</div>
+            <div class="progress-track"><div class="progress-fill" id="chk-bar" style="width:0%"></div></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="toolbar">
+            <div class="toolbar-filters">
+              <input type="text" id="chk-search" class="form-control" style="max-width:220px;" placeholder="Cari tugas / PIC..." oninput="renderChecklist()">
+              <select id="chk-filter-phase" class="form-control" style="max-width:170px;" onchange="renderChecklist()">
+                <option value="ALL">Semua Fase</option>
+                <option value="H-12 Bulan">H-12 Bulan</option>
+                <option value="H-6 Bulan">H-6 Bulan</option>
+                <option value="H-3 Bulan">H-3 Bulan</option>
+                <option value="H-1 Bulan">H-1 Bulan</option>
+                <option value="Hari H">Hari H</option>
+              </select>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="openChecklistModal()">+ Tambah Tugas</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Selesai</th><th>Tugas</th><th>Fase</th><th>PIC</th><th>Jatuh Tempo</th><th>Aksi</th></tr></thead>
+              <tbody id="chk-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- BERKAS NIKAH -->
+      <section id="page-berkas" class="hidden">
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">Total Berkas</div><div class="kpi-value" id="brk-total">0</div></div>
+          <div class="kpi-card"><div class="kpi-label">Lengkap / Siap</div><div class="kpi-value" id="brk-done">0</div></div>
+          <div class="kpi-card">
+            <div class="kpi-label">Progres Berkas</div>
+            <div class="kpi-value" id="brk-pct">0%</div>
+            <div class="progress-track"><div class="progress-fill" id="brk-bar" style="width:0%"></div></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="toolbar">
+            <div class="toolbar-filters">
+              <input type="text" id="brk-search" class="form-control" style="max-width:220px;" placeholder="Cari nama berkas..." oninput="renderBerkas()">
+              <select id="brk-filter-pic" class="form-control" style="max-width:180px;" onchange="renderBerkas()">
+                <option value="ALL">Semua Pihak</option>
+                <option value="Calon Suami">Calon Suami</option>
+                <option value="Calon Istri">Calon Istri</option>
+                <option value="Bersama / Wali">Bersama / Wali</option>
+              </select>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-outline btn-sm" onclick="seedDefaultBerkas()">+ Isi Template KUA</button>
+              <button class="btn btn-primary btn-sm" onclick="openBerkasModal()">+ Tambah Berkas</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Lengkap</th><th>Nama Berkas / Dokumen</th><th>Pihak</th><th>Catatan</th><th>Aksi</th></tr></thead>
+              <tbody id="brk-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAMU -->
+      <section id="page-guests" class="hidden">
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">Total Undangan (Pax)</div><div class="kpi-value" id="gst-invited-pax">0</div></div>
+          <div class="kpi-card"><div class="kpi-label">Hadir (Pax)</div><div class="kpi-value" id="gst-hadir-pax">0</div></div>
+          <div class="kpi-card"><div class="kpi-label">Estimasi Porsi Catering</div><div class="kpi-value" id="gst-est-pax">0</div></div>
+          <div class="kpi-card"><div class="kpi-label">Estimasi Biaya Catering</div><div class="kpi-value" id="gst-est-cost">Rp 0</div></div>
+        </div>
+        <div class="panel">
+          <div class="toolbar">
+            <div class="toolbar-filters">
+              <input type="text" id="gst-search" class="form-control" style="max-width:220px;" placeholder="Cari nama..." oninput="renderGuests()">
+              <select id="gst-filter-rsvp" class="form-control" style="max-width:170px;" onchange="renderGuests()">
+                <option value="ALL">Semua RSVP</option>
+                <option value="HADIR">HADIR</option>
+                <option value="MENUNGGU">MENUNGGU</option>
+                <option value="TIDAK HADIR">TIDAK HADIR</option>
+              </select>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="openGuestModal()">+ Tambah Tamu</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Nama Tamu</th><th>Sisi</th><th>Undangan</th><th>RSVP</th><th>Pax Hadir</th><th>Aksi</th></tr></thead>
+              <tbody id="gst-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VENDOR -->
+      <section id="page-vendors" class="hidden">
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">Total Vendor</div><div class="kpi-value" id="vnd-total">0</div></div>
+          <div class="kpi-card"><div class="kpi-label">Total Kontrak</div><div class="kpi-value" id="vnd-contract">Rp 0</div></div>
+          <div class="kpi-card"><div class="kpi-label">Sudah Dibayar</div><div class="kpi-value" id="vnd-paid">Rp 0</div></div>
+          <div class="kpi-card"><div class="kpi-label">Sisa Tagihan</div><div class="kpi-value" id="vnd-rem">Rp 0</div></div>
+        </div>
+        <div class="panel">
+          <div class="toolbar">
+            <div class="toolbar-filters">
+              <input type="text" id="vnd-search" class="form-control" style="max-width:220px;" placeholder="Cari nama vendor..." oninput="renderVendors()">
+              <select id="vnd-filter-status" class="form-control" style="max-width:180px;" onchange="renderVendors()">
+                <option value="ALL">Semua Status</option>
+                <option value="BELUM BAYAR">BELUM BAYAR</option>
+                <option value="DP / CICILAN">DP / CICILAN</option>
+                <option value="LUNAS">LUNAS</option>
+              </select>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="openVendorModal()">+ Tambah Vendor</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Vendor &amp; Kontak</th><th style="text-align:right;">Kontrak</th><th style="text-align:right;">Dibayar</th><th style="text-align:right;">Sisa</th><th>Status</th><th>Aksi</th></tr></thead>
+              <tbody id="vnd-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VISI & MISI PERNIKAHAN -->
+      <section id="page-visimisi" class="hidden">
+        <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));">
+          <div class="panel" style="background: linear-gradient(145deg, var(--surface) 0%, #FAF6EE 100%);">
+            <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
+              <div class="brand-badge" style="width:32px; height:32px; border-radius:9px;"><i data-lucide="sparkles" style="width:16px;"></i></div>
+              <h3 class="serif">Visi Pernikahan</h3>
+            </div>
+            <p id="vm-vision-preview" style="color:var(--ink); line-height:1.65; font-size:0.95rem; white-space:pre-line;">Belum ada visi yang ditulis.</p>
+          </div>
+          <div class="panel">
+            <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
+              <div class="brand-badge" style="width:32px; height:32px; border-radius:9px;"><i data-lucide="heart" style="width:16px;"></i></div>
+              <h3 class="serif">Misi Pernikahan</h3>
+            </div>
+            <p id="vm-mission-preview" style="color:var(--ink); line-height:1.65; font-size:0.95rem; white-space:pre-line;">Belum ada misi yang ditulis.</p>
+          </div>
+        </div>
+
+        <div class="panel" style="max-width:760px;">
+          <h3 class="serif" style="margin-bottom:12px;">Edit Visi &amp; Misi</h3>
+          <form onsubmit="saveVisiMisi(event)">
+            <div class="form-group">
+              <label>Visi Pernikahan</label>
+              <textarea id="vm-vision-input" class="form-control" rows="3" placeholder="Contoh: Membangun rumah tangga yang sakinah, mawaddah, warahmah..."></textarea>
+            </div>
+            <div class="form-group">
+              <label>Misi Pernikahan (pisahkan tiap poin dengan baris baru)</label>
+              <textarea id="vm-mission-input" class="form-control" rows="5" placeholder="1. Saling menghormati dan mendukung&#10;2. Menjaga komunikasi terbuka&#10;3. Mengelola keuangan keluarga dengan bijak"></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Simpan Visi &amp; Misi</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- PENGATURAN -->
+      <section id="page-settings" class="hidden">
+        <div class="panel" style="max-width:640px; margin-bottom:18px;">
+          <h3 class="serif" style="margin-bottom:12px;">Tema &amp; Background Aplikasi</h3>
+          <div class="form-group">
+            <label>Pilih Preset Tema</label>
+            <select id="set-theme" class="form-control" onchange="previewTheme(this.value)">
+              <option value="ivory">Classic Ivory &amp; Gold (Default)</option>
+              <option value="sage">Sage Green Botanical</option>
+              <option value="blush">Blush Rose Romantic</option>
+              <option value="navy">Midnight Navy &amp; Champagne</option>
+              <option value="lavender">Soft Lavender Minimalist</option>
+            </select>
+          </div>
+          <small style="color:var(--muted); display:block; margin-bottom:10px;">Klik <strong>Simpan Pengaturan</strong> di bawah agar tema tersimpan permanen.</small>
+        </div>
+
+        <div class="panel" style="max-width:640px; margin-bottom:18px;">
+          <h3 class="serif" style="margin-bottom:14px;">Profil &amp; Target Pernikahan</h3>
+          <form onsubmit="saveSettings(event)">
+            <div class="form-group"><label>Nama Pasangan</label><input type="text" id="set-couple" class="form-control" required></div>
+            <div class="form-row-2">
+              <div class="form-group"><label>Tanggal Pernikahan</label><input type="date" id="set-date" class="form-control"></div>
+              <div class="form-group"><label>Lokasi Acara</label><input type="text" id="set-venue" class="form-control"></div>
+            </div>
+            <div class="form-row-2">
+              <div class="form-group"><label>Target Anggaran (IDR)</label><input type="number" id="set-budget" class="form-control" min="0" value="150000000"></div>
+              <div class="form-group"><label>Biaya Catering / Pax (IDR)</label><input type="number" id="set-catering" class="form-control" min="0" value="185000"></div>
+            </div>
+            <div class="form-group"><label>Cadangan Porsi (%)</label><input type="number" id="set-buffer" class="form-control" min="0" max="100" value="10"></div>
+            <button type="submit" class="btn btn-primary">Simpan Pengaturan</button>
+          </form>
+        </div>
+        <div class="panel" style="max-width:640px;">
+          <h3 class="serif" style="margin-bottom:12px;">Ekspor Laporan CSV</h3>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-outline btn-sm" onclick="exportTableFromSupabase('finance_transactions')">Keuangan</button>
+            <button class="btn btn-outline btn-sm" onclick="exportTableFromSupabase('vendors')">Vendor</button>
+            <button class="btn btn-outline btn-sm" onclick="exportTableFromSupabase('guests')">Tamu &amp; RSVP</button>
+            <button class="btn btn-outline btn-sm" onclick="exportTableFromSupabase('checklist')">Checklist</button>
+            <button class="btn btn-outline btn-sm" onclick="exportTableFromSupabase('seserahan_mahar')">Seserahan &amp; Mahar</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- MOBILE BOTTOM NAV -->
+    <nav class="bottom-nav" aria-label="Navigasi Mobile">
+      <div class="bottom-nav-item active" data-page="dashboard" onclick="navigateTo('dashboard')">
+        <i data-lucide="layout-dashboard" style="width:18px;"></i><span>Home</span>
+      </div>
+      <div class="bottom-nav-item" data-page="seserahan" onclick="navigateTo('seserahan')">
+        <i data-lucide="gift" style="width:18px;"></i><span>Mahar</span>
+      </div>
+      <div class="bottom-nav-item" data-page="finance" onclick="navigateTo('finance')">
+        <i data-lucide="wallet" style="width:18px;"></i><span>Dana</span>
+      </div>
+      <div class="bottom-nav-item" data-page="vendors" onclick="navigateTo('vendors')">
+        <i data-lucide="store" style="width:18px;"></i><span>Vendor</span>
+      </div>
+      <div class="bottom-nav-item" data-page="more" onclick="openModal('modal-mobile-menu')">
+        <i data-lucide="menu" style="width:18px;"></i><span>Menu</span>
+      </div>
+    </nav>
+  </div>
+
+  <!-- MOBILE MENU DRAWER (SEMUA MENU) -->
+  <div id="modal-mobile-menu" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal('modal-mobile-menu')">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="serif">Semua Menu</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeModal('modal-mobile-menu')">✕</button>
+      </div>
+      <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:10px;">
+        <button type="button" class="btn btn-outline" style="flex-direction:column; padding:14px 8px; gap:6px; font-size:0.78rem;" onclick="navigateTo('dashboard'); closeModal('modal-mobile-menu');">
+          <i data-lucide="layout-dashboard" style="width:20px;"></i><span>Dashboard</span>
+        </button>
+        <button type="button" class="btn btn-outline" style="flex-direction:column; padding:14px 8px; gap:6px; font-size:0.78rem;" onclick="navigateTo('seserahan'); closeModal('modal-mobile-menu');">
+          <i data-lucide="gift" style="width:20px;"></i><span>Seserahan</span>
+        </button>
+        <button type="button" class="btn btn-outline" style="flex-direction:column; padding:14px 8px; gap:6px; font-size:0.78rem;" onclick="navigateTo('finance'); closeModal('modal-mobile-menu');">
+          <i data-lucide="wallet" style="width:20px;"></i><span>Keuangan</span>
+        </button>
+        <button type="button" class="btn btn-outline" style="flex-direction:column; padding:14px 8px; gap:6px; font-size:0.78rem;" onclick="navigateTo('checklist'); closeModal('modal-mobile-menu');">
+          <i data-lucide="check-square" style="width:20px;"></i><span>Persiapan</span>
+        </button>
+        <button type="button" class="btn btn-outline" style="flex-direction:column; padding:14px 8px; gap:6px; font-size:0.78rem;" onclick="navigateTo('berkas'); closeModal('modal-mobile-menu');">
+          <i data-lucide="file-check-2" style="width:20px;"></i><span>Berkas</span>
+        </button>
+        <button type="button" class="btn btn-outline" style="flex-direction:column; padding:14px 8px; gap:6px; font-size:0.78rem;" onclick="navigateTo('guests'); closeModal('modal-mobile-menu');">
+          <i data-lucide="users" style="width:20px;"></i><span>Tamu</span>
+        </button>
+        <button type="button" class="btn btn-outline" style="flex-direction:column; padding:14px 8px; gap:6px; font-size:0.78rem;" onclick="navigateTo('vendors'); closeModal('modal-mobile-menu');">
+          <i data-lucide="store" style="width:20px;"></i><span>Vendor</span>
+        </button>
+        <button type="button" class="btn btn-outline" style="flex-direction:column; padding:14px 8px; gap:6px; font-size:0.78rem;" onclick="navigateTo('visimisi'); closeModal('modal-mobile-menu');">
+          <i data-lucide="heart-handshake" style="width:20px;"></i><span>Visi &amp; Misi</span>
+        </button>
+        <button type="button" class="btn btn-outline" style="flex-direction:column; padding:14px 8px; gap:6px; font-size:0.78rem;" onclick="navigateTo('settings'); closeModal('modal-mobile-menu');">
+          <i data-lucide="settings" style="width:20px;"></i><span>Pengaturan</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALS -->
+  <div id="modal-seserahan" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header"><h3 class="serif">Item Seserahan / Mahar</h3><button class="btn btn-outline btn-sm" onclick="closeModal('modal-seserahan')">✕</button></div>
+      <form onsubmit="saveSeserahan(event)">
+        <input type="hidden" id="ssr-id">
+        <div class="form-row-2">
+          <div class="form-group"><label>Tipe</label><select id="ssr-type" class="form-control"><option value="SESERAHAN">Seserahan</option><option value="MAHAR">Mahar</option></select></div>
+          <div class="form-group"><label>Kategori</label><input type="text" id="ssr-category" class="form-control" required placeholder="Contoh: Skincare / Pakaian"></div>
+        </div>
+        <div class="form-group"><label>Nama Item</label><input type="text" id="ssr-name" class="form-control" required placeholder="Contoh: Tas &amp; Sepatu Pesta"></div>
+        <div class="form-row-2">
+          <div class="form-group"><label>Jumlah / Qty</label><input type="text" id="ssr-qty" class="form-control" placeholder="Contoh: 1 Box / 2 Pcs"></div>
+          <div class="form-group"><label>Penanggung Jawab (PJ)</label><input type="text" id="ssr-responsible" class="form-control" placeholder="Contoh: Mempelai Pria"></div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group"><label>Metode</label><select id="ssr-method" class="form-control"><option value="BELUM_DITENTUKAN">Belum Ditentukan</option><option value="ONLINE">Online (Shopee)</option><option value="OFFLINE">Offline (Toko)</option></select></div>
+          <div class="form-group"><label>Status</label><select id="ssr-status" class="form-control"><option value="BELUM">BELUM</option><option value="PROSES">PROSES</option><option value="SIAP">SIAP</option></select></div>
+        </div>
+        <div class="form-group"><label>Link Shopee / Nama Toko</label><input type="text" id="ssr-link" class="form-control" placeholder="https://shopee.co.id/... atau nama toko"></div>
+        <div class="form-row-2">
+          <div class="form-group"><label>Estimasi (IDR)</label><input type="number" id="ssr-est-input" class="form-control" min="0" value="0"></div>
+          <div class="form-group"><label>Aktual (IDR)</label><input type="number" id="ssr-act-input" class="form-control" min="0" value="0"></div>
+        </div>
+        <div class="form-group"><label>Catatan / Rincian Tambahan</label><textarea id="ssr-notes" class="form-control" rows="2" placeholder="Contoh: Ukuran 38, warna ivory, merek..."></textarea></div>
+        <div style="display:flex; justify-content:flex-end; gap:8px;"><button type="button" class="btn btn-outline" onclick="closeModal('modal-seserahan')">Batal</button><button type="submit" class="btn btn-primary">Simpan</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="modal-tx" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header"><h3 class="serif">Tambah Transaksi</h3><button class="btn btn-outline btn-sm" onclick="closeModal('modal-tx')">✕</button></div>
+      <form onsubmit="saveTx(event)">
+        <div class="form-row-2">
+          <div class="form-group"><label>Tanggal</label><input type="date" id="tx-date" class="form-control" required></div>
+          <div class="form-group"><label>Tipe</label><select id="tx-type" class="form-control"><option value="PENGELUARAN">PENGELUARAN</option><option value="PEMASUKAN">PEMASUKAN</option></select></div>
+        </div>
+        <div class="form-group"><label>Vendor (Opsional)</label><select id="tx-vendor" class="form-control"><option value="">-- Tidak terkait vendor --</option></select></div>
+        <div class="form-row-2">
+          <div class="form-group"><label>Metode</label><select id="tx-method" class="form-control"><option value="Transfer Bank">Transfer Bank</option><option value="Tunai">Tunai</option><option value="E-Wallet">E-Wallet</option><option value="Kartu Kredit">Kartu Kredit</option></select></div>
+          <div class="form-group"><label>Nominal (IDR)</label><input type="number" id="tx-amount" class="form-control" min="1" required></div>
+        </div>
+        <div class="form-group"><label>Deskripsi</label><input type="text" id="tx-desc" class="form-control" required></div>
+        <div style="display:flex; justify-content:flex-end; gap:8px;"><button type="button" class="btn btn-outline" onclick="closeModal('modal-tx')">Batal</button><button type="submit" class="btn btn-primary">Simpan</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="modal-checklist" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header"><h3 class="serif">Tugas Persiapan</h3><button class="btn btn-outline btn-sm" onclick="closeModal('modal-checklist')">✕</button></div>
+      <form onsubmit="saveChecklist(event)">
+        <input type="hidden" id="chk-id">
+        <div class="form-group"><label>Judul Tugas</label><input type="text" id="chk-title" class="form-control" required></div>
+        <div class="form-row-2">
+          <div class="form-group"><label>Fase</label><select id="chk-phase" class="form-control"><option value="H-12 Bulan">H-12 Bulan</option><option value="H-6 Bulan">H-6 Bulan</option><option value="H-3 Bulan">H-3 Bulan</option><option value="H-1 Bulan">H-1 Bulan</option><option value="Hari H">Hari H</option></select></div>
+          <div class="form-group"><label>PIC</label><input type="text" id="chk-pic" class="form-control"></div>
+        </div>
+        <div class="form-group"><label>Jatuh Tempo</label><input type="date" id="chk-due" class="form-control"></div>
+        <div style="display:flex; justify-content:flex-end; gap:8px;"><button type="button" class="btn btn-outline" onclick="closeModal('modal-checklist')">Batal</button><button type="submit" class="btn btn-primary">Simpan</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="modal-berkas" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header"><h3 class="serif">Berkas Persyaratan Nikah</h3><button class="btn btn-outline btn-sm" onclick="closeModal('modal-berkas')">✕</button></div>
+      <form onsubmit="saveBerkas(event)">
+        <input type="hidden" id="brk-id">
+        <div class="form-group"><label>Nama Berkas / Dokumen</label><input type="text" id="brk-title" class="form-control" required placeholder="Contoh: Fotokopi KTP & KK"></div>
+        <div class="form-group">
+          <label>Pihak Penanggung Jawab</label>
+          <select id="brk-pic" class="form-control">
+            <option value="Bersama / Wali">Bersama / Wali</option>
+            <option value="Calon Suami">Calon Suami</option>
+            <option value="Calon Istri">Calon Istri</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Catatan (Opsional)</label><input type="text" id="brk-notes" class="form-control" placeholder="Misal: Masing-masing 2 lembar, legalisir"></div>
+        <div style="display:flex; justify-content:flex-end; gap:8px;"><button type="button" class="btn btn-outline" onclick="closeModal('modal-berkas')">Batal</button><button type="submit" class="btn btn-primary">Simpan</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="modal-guest" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header"><h3 class="serif">Data Tamu Undangan</h3><button class="btn btn-outline btn-sm" onclick="closeModal('modal-guest')">✕</button></div>
+      <form onsubmit="saveGuest(event)">
+        <input type="hidden" id="gst-id">
+        <div class="form-group"><label>Nama Tamu</label><input type="text" id="gst-name" class="form-control" required></div>
+        <div class="form-row-2">
+          <div class="form-group"><label>Sisi</label><select id="gst-side" class="form-control"><option value="Mempelai Pria">Mempelai Pria</option><option value="Mempelai Wanita">Mempelai Wanita</option><option value="Keluarga Bersama">Keluarga Bersama</option></select></div>
+          <div class="form-group"><label>RSVP</label><select id="gst-rsvp" class="form-control"><option value="MENUNGGU">MENUNGGU</option><option value="HADIR">HADIR</option><option value="TIDAK HADIR">TIDAK HADIR</option></select></div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group"><label>Undangan (Pax)</label><input type="number" id="gst-invited" class="form-control" min="1" value="2"></div>
+          <div class="form-group"><label>Pax Hadir</label><input type="number" id="gst-confirmed" class="form-control" min="0" value="0"></div>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:8px;"><button type="button" class="btn btn-outline" onclick="closeModal('modal-guest')">Batal</button><button type="submit" class="btn btn-primary">Simpan</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="modal-vendor" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header"><h3 class="serif">Data Vendor</h3><button class="btn btn-outline btn-sm" onclick="closeModal('modal-vendor')">✕</button></div>
+      <form onsubmit="saveVendor(event)">
+        <input type="hidden" id="vnd-id">
+        <div class="form-group"><label>Nama Vendor</label><input type="text" id="vnd-name" class="form-control" required></div>
+        <div class="form-row-2">
+          <div class="form-group"><label>Kontak / HP</label><input type="text" id="vnd-phone" class="form-control"></div>
+          <div class="form-group"><label>Nilai Kontrak (IDR)</label><input type="number" id="vnd-contract-input" class="form-control" min="0" value="0" required></div>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:8px;"><button type="button" class="btn btn-outline" onclick="closeModal('modal-vendor')">Batal</button><button type="submit" class="btn btn-primary">Simpan</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="modal-vendor-pay" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header"><h3 class="serif">Catat Pembayaran Vendor</h3><button class="btn btn-outline btn-sm" onclick="closeModal('modal-vendor-pay')">✕</button></div>
+      <form onsubmit="saveVendorPayment(event)">
+        <input type="hidden" id="vpay-vendor-id">
+        <div class="form-group"><label>Vendor</label><input type="text" id="vpay-vendor-name" class="form-control" readonly></div>
+        <div class="form-row-2">
+          <div class="form-group"><label>Tanggal</label><input type="date" id="vpay-date" class="form-control" required></div>
+          <div class="form-group"><label>Metode</label><select id="vpay-method" class="form-control"><option value="Transfer Bank">Transfer Bank</option><option value="Tunai">Tunai</option><option value="E-Wallet">E-Wallet</option></select></div>
+        </div>
+        <div class="form-group"><label>Nominal (IDR)</label><input type="number" id="vpay-amount" class="form-control" min="1" required></div>
+        <div class="form-group"><label>Catatan</label><input type="text" id="vpay-desc" class="form-control"></div>
+        <div style="display:flex; justify-content:flex-end; gap:8px;"><button type="button" class="btn btn-outline" onclick="closeModal('modal-vendor-pay')">Batal</button><button type="submit" class="btn btn-primary">Simpan</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="modal-confirm" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:400px;">
+      <div class="modal-header"><h3 class="serif">Konfirmasi</h3><button class="btn btn-outline btn-sm" onclick="closeModal('modal-confirm')">✕</button></div>
+      <p id="confirm-text" style="color:var(--muted); margin-bottom:18px; font-size:0.92rem;">Yakin?</p>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" class="btn btn-outline" onclick="closeModal('modal-confirm')">Batal</button>
+        <button type="button" id="btn-confirm-yes" class="btn btn-danger">Ya, Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    const SUPABASE_URL = 'https://ihfgrzuyrbjimzgavksk.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_GcczJkD3oH_TbsKEiAleag_tttnxwlb';
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const AppState = {
+      isRegister: false,
+      currentPage: 'dashboard',
+      seserahan: [],
+      transactions: [],
+      checklist: [],
+      berkas: [],
+      guests: [],
+      vendors: [],
+      settings: {
+        COUPLE_NAME: 'My Wedding',
+        WEDDING_DATE: '',
+        VENUE_LOCATION: '',
+        TOTAL_BUDGET_TARGET: 150000000,
+        CATERING_COST_PER_PAX: 185000,
+        GUEST_BUFFER_PERCENT: 10,
+        WEDDING_VISION: '',
+        WEDDING_MISSION: '',
+        APP_THEME: 'ivory'
+      },
+      _confirmCb: null
+    };
+
+    const THEMES = {
+      ivory: { bg: '#FAF8F5', surface: '#FFFFFF', ink: '#2F3640', border: '#E7E1D8', gold: '#C5A059', sage: '#8DA399' },
+      sage: { bg: '#F2F6F3', surface: '#FFFFFF', ink: '#24352C', border: '#D4E0D8', gold: '#6F8F7D', sage: '#5C826D' },
+      blush: { bg: '#FDF4F5', surface: '#FFFFFF', ink: '#3B282C', border: '#EED6DA', gold: '#C77D8B', sage: '#B58B94' },
+      navy: { bg: '#F0F3F8', surface: '#FFFFFF', ink: '#1E293B', border: '#D2DAE6', gold: '#B8944F', sage: '#475569' },
+      lavender: { bg: '#F6F3FA', surface: '#FFFFFF', ink: '#2D2638', border: '#E1D9EB', gold: '#8B72A8', sage: '#7E6A99' }
+    };
+
+    function applyTheme(themeKey) {
+      const t = THEMES[themeKey] || THEMES.ivory;
+      const root = document.documentElement;
+      root.style.setProperty('--bg', t.bg);
+      root.style.setProperty('--surface', t.surface);
+      root.style.setProperty('--ink', t.ink);
+      root.style.setProperty('--border', t.border);
+      root.style.setProperty('--gold', t.gold);
+      root.style.setProperty('--sage', t.sage);
+      localStorage.setItem('wp_theme', themeKey || 'ivory');
+    }
+    function previewTheme(themeKey) { applyTheme(themeKey); }
+
+    function toggleAuthMode() {
+      AppState.isRegister = !AppState.isRegister;
+      document.getElementById('btn-auth-submit').textContent = AppState.isRegister ? 'Daftar' : 'Masuk';
+      document.getElementById('btn-auth-mode').textContent = AppState.isRegister ? 'Sudah punya akun' : 'Daftar';
+    }
+
+    async function handleAuthSubmit(e) {
+      e.preventDefault();
+      const email = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-password').value;
+      const res = AppState.isRegister
+        ? await sb.auth.signUp({ email, password })
+        : await sb.auth.signInWithPassword({ email, password });
+      if (res.error) return showToast(res.error.message);
+      if (res.data && res.data.session) await initSession(res.data.session);
+      else showToast('Akun terdaftar. Cek email atau konfirmasi di Supabase.');
+    }
+
+    async function handleLogout() {
+      await sb.auth.signOut();
+      document.getElementById('app-view').classList.add('hidden');
+      document.getElementById('auth-view').classList.remove('hidden');
+    }
+
+    async function initSession(session) {
+      document.getElementById('user-email').textContent = session.user.email || '-';
+      document.getElementById('auth-view').classList.add('hidden');
+      document.getElementById('app-view').classList.remove('hidden');
+      lucide.createIcons();
+      await navigateTo('dashboard', true);
+    }
+
+    async function navigateTo(page) {
+      AppState.currentPage = page;
+      document.querySelectorAll('main.main > section').forEach(s => s.classList.add('hidden'));
+      document.getElementById('page-' + page).classList.remove('hidden');
+      const morePages = ['checklist', 'berkas', 'guests', 'visimisi', 'settings'];
+      document.querySelectorAll('.nav-item, .bottom-nav-item').forEach(el => {
+        const isActive = el.dataset.page === page || (el.dataset.page === 'more' && morePages.includes(page));
+        el.classList.toggle('active', isActive);
+      });
+      const titles = {
+        dashboard: 'Dashboard', seserahan: 'Seserahan & Mahar', finance: 'Keuangan',
+        checklist: 'Persiapan (Checklist)', berkas: 'Berkas Nikah', guests: 'Tamu & Undangan',
+        vendors: 'Vendor', visimisi: 'Visi & Misi Pernikahan', settings: 'Pengaturan'
+      };
+      const label = titles[page] || page;
+      document.getElementById('page-title').textContent = label;
+      const mobileTitle = document.getElementById('mobile-page-title');
+      if (mobileTitle) mobileTitle.textContent = label;
+
+      if (page === 'dashboard') await loadDashboard();
+      if (page === 'seserahan') await loadSeserahan();
+      if (page === 'finance') await loadFinance();
+      if (page === 'checklist') await loadChecklist();
+      if (page === 'berkas') await loadBerkas();
+      if (page === 'guests') await loadGuests();
+      if (page === 'vendors') await loadVendors();
+      if (page === 'visimisi') await loadVisiMisi();
+      if (page === 'settings') await loadSettings();
+    }
+
+    async function loadDashboard() {
+      const [{ data: txs }, { data: ssr }, { data: chk }, { data: gst }, { data: vnd }, { data: sets }] = await Promise.all([
+        sb.from('finance_transactions').select('type,amount,description,transaction_date').order('transaction_date', { ascending: false }).limit(50),
+        sb.from('seserahan_mahar').select('status'),
+        sb.from('checklist').select('status'),
+        sb.from('guests').select('invited_count,rsvp_status,confirmed_pax'),
+        sb.from('vendors').select('contract_amount,paid_amount'),
+        sb.from('settings').select('key,value')
+      ]);
+      (sets || []).forEach(r => { AppState.settings[r.key] = r.value; });
+      const sub = [AppState.settings.COUPLE_NAME, AppState.settings.VENUE_LOCATION, AppState.settings.WEDDING_DATE].filter(Boolean).join(' • ');
+      if (sub) document.getElementById('couple-subtitle').textContent = sub;
+      const heroCouple = document.getElementById('dash-hero-couple');
+      if (heroCouple) heroCouple.textContent = AppState.settings.COUPLE_NAME || 'My Wedding';
+      const heroMeta = document.getElementById('dash-hero-meta');
+      if (heroMeta) {
+        const metaParts = [AppState.settings.VENUE_LOCATION, AppState.settings.WEDDING_DATE].filter(Boolean);
+        heroMeta.textContent = metaParts.length ? metaParts.join(' • ') : 'Menuju Akad & Walimatul Urs';
+      }
+      const dashVision = document.getElementById('dash-vm-vision');
+      if (dashVision) dashVision.textContent = AppState.settings.WEDDING_VISION || 'Belum ada visi yang ditulis. Klik Edit untuk menambahkan visi rumah tangga Anda.';
+      const dashMission = document.getElementById('dash-vm-mission');
+      if (dashMission) dashMission.textContent = AppState.settings.WEDDING_MISSION || 'Belum ada misi yang ditulis. Klik Edit untuk menambahkan misi rumah tangga Anda.';
+      if (AppState.settings.WEDDING_DATE) {
+        const today = new Date(); today.setHours(0,0,0,0);
+        const wDate = new Date(AppState.settings.WEDDING_DATE); wDate.setHours(0,0,0,0);
+        const days = Math.max(0, Math.ceil((wDate - today) / 86400000));
+        const cdText = days === 0 ? 'Hari H!' : `${days} Hari Lagi`;
+        document.getElementById('countdown-badge').textContent = cdText;
+        const heroCd = document.getElementById('dash-hero-countdown');
+        if (heroCd) heroCd.textContent = cdText;
+        const mCd = document.getElementById('mobile-countdown');
+        if (mCd) mCd.textContent = cdText;
+      }
+      const income = (txs || []).filter(t => t.type === 'PEMASUKAN').reduce((s, t) => s + Number(t.amount || 0), 0);
+      const expense = (txs || []).filter(t => t.type === 'PENGELUARAN').reduce((s, t) => s + Number(t.amount || 0), 0);
+      const budget = Number(AppState.settings.TOTAL_BUDGET_TARGET || 0);
+      const ssrPct = (ssr || []).length ? Math.round(((ssr || []).filter(x => x.status === 'SIAP').length / ssr.length) * 100) : 0;
+      const chkPct = (chk || []).length ? Math.round(((chk || []).filter(x => x.status === 'SELESAI').length / chk.length) * 100) : 0;
+      const invitedPax = (gst || []).reduce((s, g) => s + Number(g.invited_count || 1), 0);
+      const hadirPax = (gst || []).filter(g => g.rsvp_status === 'HADIR').reduce((s, g) => s + Number(g.confirmed_pax || g.invited_count || 1), 0);
+      const estPax = Math.ceil((hadirPax || invitedPax) * (1 + Number(AppState.settings.GUEST_BUFFER_PERCENT || 10) / 100));
+      const vContract = (vnd || []).reduce((s, v) => s + Number(v.contract_amount || 0), 0);
+      const vPaid = (vnd || []).reduce((s, v) => s + Number(v.paid_amount || 0), 0);
+
+      document.getElementById('dash-income').textContent = formatIDR(income);
+      document.getElementById('dash-expense').textContent = formatIDR(expense);
+      document.getElementById('dash-balance').textContent = formatIDR(income - expense);
+      document.getElementById('dash-ssr-pct').textContent = ssrPct + '%';
+      document.getElementById('dash-ssr-bar').style.width = ssrPct + '%';
+      document.getElementById('dash-budget').textContent = formatIDR(budget);
+      document.getElementById('dash-budget-rem').textContent = 'Sisa: ' + formatIDR(budget - expense);
+      document.getElementById('dash-chk-pct').textContent = chkPct + '%';
+      document.getElementById('dash-chk-bar').style.width = chkPct + '%';
+      document.getElementById('dash-catering-pax').textContent = estPax + ' Pax';
+      document.getElementById('dash-catering-cost').textContent = formatIDR(estPax * Number(AppState.settings.CATERING_COST_PER_PAX || 185000));
+      document.getElementById('dash-vnd-rem').textContent = formatIDR(Math.max(0, vContract - vPaid));
+      document.getElementById('dash-vnd-count').textContent = (vnd || []).length + ' vendor';
+      document.getElementById('dash-recent-tx').innerHTML = (txs || []).slice(0, 5).map(t => `
+        <tr><td>${t.transaction_date || '-'}</td><td><span class="badge ${t.type === 'PEMASUKAN' ? 'badge-ok' : ''}">${t.type}</span></td><td>${t.description || '-'}</td><td style="text-align:right;">${formatIDR(t.amount)}</td></tr>
+      `).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--muted);">Belum ada transaksi.</td></tr>';
+    }
+
+    async function loadSeserahan() {
+      const { data, error } = await sb.from('seserahan_mahar').select('*').order('created_at', { ascending: false });
+      if (error) return showToast(error.message);
+      AppState.seserahan = data || [];
+      renderSeserahan();
+    }
+    function renderSeserahan() {
+      const q = (document.getElementById('ssr-search').value || '').toLowerCase();
+      const fType = document.getElementById('ssr-filter-type').value;
+      const fStatus = document.getElementById('ssr-filter-status').value;
+      const method = document.getElementById('ssr-filter-method').value;
+      const list = AppState.seserahan.filter(item =>
+        (fType === 'ALL' || item.type === fType) &&
+        (fStatus === 'ALL' || item.status === fStatus) &&
+        (method === 'ALL' || (item.purchase_method || 'BELUM_DITENTUKAN') === method) &&
+        (!q || `${item.item_name} ${item.category} ${item.responsible || ''} ${item.notes || ''}`.toLowerCase().includes(q))
+      );
+      const total = AppState.seserahan.length;
+      const ready = AppState.seserahan.filter(x => x.status === 'SIAP').length;
+      document.getElementById('ssr-total').textContent = total;
+      document.getElementById('ssr-pct').textContent = (total ? Math.round((ready / total) * 100) : 0) + '%';
+      document.getElementById('ssr-est').textContent = formatIDR(AppState.seserahan.reduce((s, x) => s + Number(x.estimated_cost || 0), 0));
+      document.getElementById('ssr-act').textContent = formatIDR(AppState.seserahan.reduce((s, x) => s + Number(x.actual_cost || 0), 0));
+      document.getElementById('ssr-tbody').innerHTML = list.map(item => {
+        const link = (item.purchase_link || '').trim();
+        const linkHtml = item.purchase_method === 'ONLINE' && /^https?:\/\//i.test(link)
+          ? `<a class="btn btn-shopee btn-sm" href="${link}" target="_blank" rel="noopener">Buka Shopee</a>`
+          : `<small style="color:var(--muted);">${link || item.purchase_method || '-'}</small>`;
+        const statusBadge = item.status === 'SIAP' ? 'badge-ok' : '';
+        return `<tr>
+          <td><input type="checkbox" ${item.status === 'SIAP' ? 'checked' : ''} onchange="toggleSeserahan('${item.id}', '${item.status}')"></td>
+          <td><span class="badge">${item.type}</span></td>
+          <td>
+            <strong style="${item.status === 'SIAP' ? 'text-decoration:line-through;color:var(--muted);' : ''}">${item.item_name}</strong>
+            <br><small style="color:var(--muted);">${item.category}</small>
+            ${item.notes ? `<br><small style="color:var(--ink);opacity:0.8;">📝 ${item.notes}</small>` : ''}
+          </td>
+          <td>${item.quantity || '-'}<br><small style="color:var(--muted);">${item.responsible || '-'}</small></td>
+          <td>${linkHtml}</td>
+          <td style="text-align:right;">${formatIDR(item.estimated_cost)}</td>
+          <td style="text-align:right;">${formatIDR(item.actual_cost)}</td>
+          <td><span class="badge ${statusBadge}">${item.status}</span></td>
+          <td style="white-space:nowrap;"><button class="btn btn-outline btn-sm" onclick="openSeserahanModalById('${item.id}')">Edit</button> <button class="btn btn-danger btn-sm" onclick="deleteSeserahan('${item.id}')">Hapus</button></td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="9" style="text-align:center;color:var(--muted);">Belum ada item.</td></tr>';
+    }
+    function openSeserahanModalById(id) {
+      const item = (AppState.seserahan || []).find(x => String(x.id) === String(id)) || null;
+      openSeserahanModal(item);
+    }
+    function openSeserahanModal(item = null) {
+      document.getElementById('ssr-id').value = item ? item.id : '';
+      document.getElementById('ssr-type').value = item ? item.type : 'SESERAHAN';
+      document.getElementById('ssr-category').value = item ? item.category : '';
+      document.getElementById('ssr-name').value = item ? item.item_name : '';
+      document.getElementById('ssr-qty').value = item ? (item.quantity || '') : '1 Set';
+      document.getElementById('ssr-responsible').value = item ? (item.responsible || '') : 'Mempelai Pria';
+      document.getElementById('ssr-method').value = item ? (item.purchase_method || 'BELUM_DITENTUKAN') : 'BELUM_DITENTUKAN';
+      document.getElementById('ssr-status').value = item ? item.status : 'BELUM';
+      document.getElementById('ssr-link').value = item ? (item.purchase_link || '') : '';
+      document.getElementById('ssr-est-input').value = item ? Number(item.estimated_cost || 0) : 0;
+      document.getElementById('ssr-act-input').value = item ? Number(item.actual_cost || 0) : 0;
+      document.getElementById('ssr-notes').value = item ? (item.notes || '') : '';
+      openModal('modal-seserahan');
+    }
+    async function saveSeserahan(e) {
+      e.preventDefault();
+      const id = document.getElementById('ssr-id').value;
+      const payload = {
+        type: document.getElementById('ssr-type').value,
+        category: document.getElementById('ssr-category').value.trim(),
+        item_name: document.getElementById('ssr-name').value.trim(),
+        quantity: document.getElementById('ssr-qty').value.trim() || '1 Set',
+        responsible: document.getElementById('ssr-responsible').value.trim() || 'Mempelai Pria',
+        purchase_method: document.getElementById('ssr-method').value,
+        status: document.getElementById('ssr-status').value,
+        purchase_link: document.getElementById('ssr-link').value.trim(),
+        estimated_cost: Number(document.getElementById('ssr-est-input').value) || 0,
+        actual_cost: Number(document.getElementById('ssr-act-input').value) || 0,
+        notes: document.getElementById('ssr-notes').value.trim(),
+        updated_at: new Date().toISOString()
+      };
+      const res = id
+        ? await sb.from('seserahan_mahar').update(payload).eq('id', id).select().single()
+        : await sb.from('seserahan_mahar').insert([payload]).select().single();
+      if (res.error) return showToast(res.error.message);
+      closeModal('modal-seserahan');
+      showToast('Tersimpan!');
+      await loadSeserahan();
+    }
+    async function toggleSeserahan(id, current) {
+      const { error } = await sb.from('seserahan_mahar').update({ status: current === 'SIAP' ? 'BELUM' : 'SIAP' }).eq('id', id);
+      if (error) return showToast(error.message);
+      loadSeserahan();
+    }
+    async function deleteSeserahan(id) {
+      askConfirm('Hapus item ini?', async () => {
+        const { error } = await sb.from('seserahan_mahar').delete().eq('id', id);
+        if (error) return showToast(error.message);
+        loadSeserahan();
+      });
+    }
+
+    async function loadFinance() {
+      const [{ data, error }, { data: vendors }] = await Promise.all([
+        sb.from('finance_transactions').select('*').order('transaction_date', { ascending: false }),
+        sb.from('vendors').select('id,vendor_name')
+      ]);
+      if (error) return showToast(error.message);
+      AppState.transactions = data || []; AppState.vendors = vendors || []; renderFinance();
+    }
+    function renderFinance() {
+      const q = (document.getElementById('fin-search').value || '').toLowerCase();
+      const type = document.getElementById('fin-filter-type').value;
+      const method = document.getElementById('fin-filter-method').value;
+      const vMap = Object.fromEntries((AppState.vendors || []).map(v => [v.id, v.vendor_name]));
+      const income = AppState.transactions.filter(t => t.type === 'PEMASUKAN').reduce((s, t) => s + Number(t.amount || 0), 0);
+      const expense = AppState.transactions.filter(t => t.type === 'PENGELUARAN').reduce((s, t) => s + Number(t.amount || 0), 0);
+      document.getElementById('fin-income').textContent = formatIDR(income);
+      document.getElementById('fin-expense').textContent = formatIDR(expense);
+      document.getElementById('fin-balance').textContent = formatIDR(income - expense);
+      const list = AppState.transactions.filter(t => (type === 'ALL' || t.type === type) && (method === 'ALL' || (t.payment_method || 'Transfer Bank') === method) && (!q || String(t.description || '').toLowerCase().includes(q)));
+      document.getElementById('fin-tbody').innerHTML = list.map(t => `
+        <tr><td>${t.transaction_date}</td><td><span class="badge ${t.type === 'PEMASUKAN' ? 'badge-ok' : ''}">${t.type}</span></td><td>${t.description}</td><td>${t.vendor_id ? (vMap[t.vendor_id] || '-') : '-'}<br><small style="color:var(--muted);">${t.payment_method || 'Transfer Bank'}</small></td><td style="text-align:right;">${formatIDR(t.amount)}</td><td><button class="btn btn-danger btn-sm" onclick="deleteTx('${t.id}')">Hapus</button></td></tr>
+      `).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--muted);">Belum ada transaksi.</td></tr>';
+    }
+    function openTxModal() {
+      document.getElementById('tx-date').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('tx-vendor').innerHTML = '<option value="">-- Tidak terkait vendor --</option>' + (AppState.vendors || []).map(v => `<option value="${v.id}">${v.vendor_name}</option>`).join('');
+      openModal('modal-tx');
+    }
+    async function saveTx(e) {
+      e.preventDefault();
+      const type = document.getElementById('tx-type').value;
+      const { error } = await sb.from('finance_transactions').insert([{
+        transaction_date: document.getElementById('tx-date').value, type,
+        vendor_id: type === 'PENGELUARAN' ? (document.getElementById('tx-vendor').value || null) : null,
+        payment_method: document.getElementById('tx-method').value,
+        description: document.getElementById('tx-desc').value.trim(), amount: Number(document.getElementById('tx-amount').value)
+      }]);
+      if (error) return showToast(error.message);
+      closeModal('modal-tx'); showToast('Transaksi tersimpan!'); loadFinance();
+    }
+    async function deleteTx(id) {
+      askConfirm('Hapus transaksi ini?', async () => {
+        const { error } = await sb.from('finance_transactions').delete().eq('id', id);
+        if (error) return showToast(error.message);
+        loadFinance();
+      });
+    }
+
+    async function loadChecklist() {
+      const { data, error } = await sb.from('checklist').select('*').order('created_at', { ascending: false });
+      if (error) return showToast(error.message);
+      AppState.checklist = data || []; renderChecklist();
+    }
+    function renderChecklist() {
+      const q = (document.getElementById('chk-search').value || '').toLowerCase();
+      const phase = document.getElementById('chk-filter-phase').value;
+      const total = AppState.checklist.length;
+      const done = AppState.checklist.filter(x => x.status === 'SELESAI').length;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+      document.getElementById('chk-total').textContent = total; document.getElementById('chk-done').textContent = done;
+      document.getElementById('chk-pct').textContent = pct + '%'; document.getElementById('chk-bar').style.width = pct + '%';
+      const list = AppState.checklist.filter(x => (phase === 'ALL' || x.phase === phase) && (!q || `${x.title} ${x.assigned_to || ''}`.toLowerCase().includes(q)));
+      document.getElementById('chk-tbody').innerHTML = list.map(x => `
+        <tr><td><input type="checkbox" ${x.status === 'SELESAI' ? 'checked' : ''} onchange="toggleChecklist('${x.id}', '${x.status}')"></td><td style="${x.status === 'SELESAI' ? 'text-decoration:line-through;color:var(--muted);' : ''}"><strong>${x.title}</strong></td><td><span class="badge">${x.phase || '-'}</span></td><td>${x.assigned_to || '-'}</td><td>${x.due_date || '-'}</td><td><button class="btn btn-outline btn-sm" onclick='openChecklistModal(${JSON.stringify(x)})'>Edit</button> <button class="btn btn-danger btn-sm" onclick="deleteChecklist('${x.id}')">Hapus</button></td></tr>
+      `).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--muted);">Belum ada tugas.</td></tr>';
+    }
+    function openChecklistModal(item = null) {
+      document.getElementById('chk-id').value = item ? item.id : '';
+      document.getElementById('chk-title').value = item ? item.title : '';
+      document.getElementById('chk-phase').value = item ? (item.phase || 'H-3 Bulan') : 'H-3 Bulan';
+      document.getElementById('chk-pic').value = item ? (item.assigned_to || '') : '';
+      document.getElementById('chk-due').value = item ? (item.due_date || '') : '';
+      openModal('modal-checklist');
+    }
+    async function saveChecklist(e) {
+      e.preventDefault();
+      const id = document.getElementById('chk-id').value;
+      const payload = { title: document.getElementById('chk-title').value.trim(), phase: document.getElementById('chk-phase').value, assigned_to: document.getElementById('chk-pic').value.trim(), due_date: document.getElementById('chk-due').value || null };
+      const res = id ? await sb.from('checklist').update(payload).eq('id', id) : await sb.from('checklist').insert([payload]);
+      if (res.error) return showToast(res.error.message);
+      closeModal('modal-checklist'); loadChecklist();
+    }
+    async function toggleChecklist(id, current) {
+      const next = current === 'SELESAI' ? 'BELUM' : 'SELESAI';
+      await sb.from('checklist').update({ status: next, completion_percentage: next === 'SELESAI' ? 100 : 0 }).eq('id', id);
+      loadChecklist();
+    }
+    async function deleteChecklist(id) {
+      askConfirm('Hapus tugas ini?', async () => { await sb.from('checklist').delete().eq('id', id); loadChecklist(); });
+    }
+
+    /* ==================== BERKAS NIKAH (KUA / CATATAN SIPIL) ==================== */
+    const DEFAULT_BERKAS_KUA = [
+      { title: 'Surat Pengantar Nikah dari RT/RW & Kelurahan (N1, N2, N4)', assigned_to: 'Bersama / Wali', notes: 'Masing-masing mempelai' },
+      { title: 'Fotokopi KTP Calon Suami & Calon Istri', assigned_to: 'Bersama / Wali', notes: 'Masing-masing 2 lembar + bawa asli' },
+      { title: 'Fotokopi Kartu Keluarga (KK)', assigned_to: 'Bersama / Wali', notes: 'Masing-masing 2 lembar' },
+      { title: 'Fotokopi Akta Kelahiran / Ijazah Terakhir', assigned_to: 'Bersama / Wali', notes: 'Untuk pencocokan nama & tanggal lahir' },
+      { title: 'Pas Foto Latar Biru (2x3 & 4x6)', assigned_to: 'Bersama / Wali', notes: 'Masing-masing 4 lembar (2x3) & 2 lembar (4x6)' },
+      { title: 'Fotokopi KTP Orang Tua / Wali Nikah', assigned_to: 'Calon Istri', notes: 'Sertakan KTP 2 orang saksi' },
+      { title: 'Surat Rekomendasi Nikah (Numpang Nikah)', assigned_to: 'Calon Suami', notes: 'Jika akad di luar domisili KTP' },
+      { title: 'Surat Keterangan Sehat & Imunisasi TT (Puskesmas)', assigned_to: 'Calon Istri', notes: 'Biasanya diminta KUA' },
+      { title: 'Akta Cerai / Surat Kematian (jika janda/duda)', assigned_to: 'Bersama / Wali', notes: 'Opsional bila berlaku' }
+    ];
+
+    async function loadBerkas() {
+      const { data, error } = await sb.from('checklist').select('*').eq('phase', 'BERKAS NIKAH').order('created_at', { ascending: true });
+      if (error) return showToast(error.message);
+      AppState.berkas = data || [];
+      renderBerkas();
+    }
+
+    function renderBerkas() {
+      const q = (document.getElementById('brk-search').value || '').toLowerCase();
+      const pic = document.getElementById('brk-filter-pic').value;
+      const total = AppState.berkas.length;
+      const done = AppState.berkas.filter(x => x.status === 'SELESAI').length;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+      document.getElementById('brk-total').textContent = total;
+      document.getElementById('brk-done').textContent = done;
+      document.getElementById('brk-pct').textContent = pct + '%';
+      document.getElementById('brk-bar').style.width = pct + '%';
+
+      const list = AppState.berkas.filter(x =>
+        (pic === 'ALL' || (x.assigned_to || 'Bersama / Wali') === pic) &&
+        (!q || `${x.title} ${x.notes || ''}`.toLowerCase().includes(q))
+      );
+      document.getElementById('brk-tbody').innerHTML = list.map(x => `
+        <tr>
+          <td><input type="checkbox" ${x.status === 'SELESAI' ? 'checked' : ''} onchange="toggleBerkas('${x.id}', '${x.status}')"></td>
+          <td style="${x.status === 'SELESAI' ? 'text-decoration:line-through;color:var(--muted);' : ''}"><strong>${x.title}</strong></td>
+          <td><span class="badge">${x.assigned_to || 'Bersama / Wali'}</span></td>
+          <td><small style="color:var(--muted);">${x.notes || '-'}</small></td>
+          <td style="white-space:nowrap;">
+            <button class="btn btn-outline btn-sm" onclick="openBerkasModalById('${x.id}')">Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteBerkas('${x.id}')">Hapus</button>
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--muted);">Belum ada berkas. Klik <strong>+ Isi Template KUA</strong> untuk mengisi otomatis.</td></tr>';
+    }
+
+    function openBerkasModalById(id) {
+      const item = (AppState.berkas || []).find(x => String(x.id) === String(id)) || null;
+      openBerkasModal(item);
+    }
+
+    function openBerkasModal(item = null) {
+      document.getElementById('brk-id').value = item ? item.id : '';
+      document.getElementById('brk-title').value = item ? item.title : '';
+      document.getElementById('brk-pic').value = item ? (item.assigned_to || 'Bersama / Wali') : 'Bersama / Wali';
+      document.getElementById('brk-notes').value = item ? (item.notes || '') : '';
+      openModal('modal-berkas');
+    }
+
+    async function saveBerkas(e) {
+      e.preventDefault();
+      const id = document.getElementById('brk-id').value;
+      const payload = {
+        title: document.getElementById('brk-title').value.trim(),
+        phase: 'BERKAS NIKAH',
+        assigned_to: document.getElementById('brk-pic').value,
+        notes: document.getElementById('brk-notes').value.trim()
+      };
+      const res = id
+        ? await sb.from('checklist').update(payload).eq('id', id).select().single()
+        : await sb.from('checklist').insert([payload]).select().single();
+      if (res.error) return showToast(res.error.message);
+      closeModal('modal-berkas');
+      showToast('Berkas tersimpan!');
+      await loadBerkas();
+    }
+
+    async function toggleBerkas(id, current) {
+      const next = current === 'SELESAI' ? 'BELUM' : 'SELESAI';
+      const { error } = await sb.from('checklist').update({ status: next, completion_percentage: next === 'SELESAI' ? 100 : 0 }).eq('id', id);
+      if (error) return showToast(error.message);
+      await loadBerkas();
+    }
+
+    async function deleteBerkas(id) {
+      askConfirm('Hapus berkas ini?', async () => {
+        const { error } = await sb.from('checklist').delete().eq('id', id);
+        if (error) return showToast(error.message);
+        await loadBerkas();
+      });
+    }
+
+    async function seedDefaultBerkas() {
+      const existingTitles = new Set((AppState.berkas || []).map(b => b.title.toLowerCase()));
+      const toInsert = DEFAULT_BERKAS_KUA
+        .filter(b => !existingTitles.has(b.title.toLowerCase()))
+        .map(b => ({ title: b.title, phase: 'BERKAS NIKAH', assigned_to: b.assigned_to, notes: b.notes, status: 'BELUM', completion_percentage: 0 }));
+      if (!toInsert.length) return showToast('Semua template berkas KUA sudah ada.');
+      const { error } = await sb.from('checklist').insert(toInsert);
+      if (error) return showToast(error.message);
+      showToast(`${toInsert.length} berkas KUA berhasil ditambahkan!`);
+      await loadBerkas();
+    }
+
+    async function loadGuests() {
+      const { data, error } = await sb.from('guests').select('*').order('created_at', { ascending: false });
+      if (error) return showToast(error.message);
+      AppState.guests = data || []; renderGuests();
+    }
+    function renderGuests() {
+      const q = (document.getElementById('gst-search').value || '').toLowerCase();
+      const rsvp = document.getElementById('gst-filter-rsvp').value;
+      const invitedPax = AppState.guests.reduce((s, g) => s + Number(g.invited_count || 1), 0);
+      const hadirPax = AppState.guests.filter(g => g.rsvp_status === 'HADIR').reduce((s, g) => s + Number(g.confirmed_pax || g.invited_count || 1), 0);
+      const estPax = Math.ceil((hadirPax || invitedPax) * (1 + Number(AppState.settings.GUEST_BUFFER_PERCENT || 10) / 100));
+      document.getElementById('gst-invited-pax').textContent = invitedPax; document.getElementById('gst-hadir-pax').textContent = hadirPax;
+      document.getElementById('gst-est-pax').textContent = estPax; document.getElementById('gst-est-cost').textContent = formatIDR(estPax * Number(AppState.settings.CATERING_COST_PER_PAX || 185000));
+      const list = AppState.guests.filter(g => (rsvp === 'ALL' || g.rsvp_status === rsvp) && (!q || String(g.guest_name || '').toLowerCase().includes(q)));
+      document.getElementById('gst-tbody').innerHTML = list.map(g => `
+        <tr><td><strong>${g.guest_name}</strong></td><td>${g.group_side || '-'}</td><td>${g.invited_count || 1}</td><td><span class="badge ${g.rsvp_status === 'HADIR' ? 'badge-ok' : ''}">${g.rsvp_status}</span></td><td>${g.confirmed_pax || 0}</td><td><button class="btn btn-outline btn-sm" onclick='openGuestModal(${JSON.stringify(g)})'>Edit</button> <button class="btn btn-danger btn-sm" onclick="deleteGuest('${g.id}')">Hapus</button></td></tr>
+      `).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--muted);">Belum ada tamu.</td></tr>';
+    }
+    function openGuestModal(g = null) {
+      document.getElementById('gst-id').value = g ? g.id : '';
+      document.getElementById('gst-name').value = g ? g.guest_name : '';
+      document.getElementById('gst-side').value = g ? (g.group_side || 'Mempelai Pria') : 'Mempelai Pria';
+      document.getElementById('gst-rsvp').value = g ? (g.rsvp_status || 'MENUNGGU') : 'MENUNGGU';
+      document.getElementById('gst-invited').value = g ? (g.invited_count || 2) : 2;
+      document.getElementById('gst-confirmed').value = g ? (g.confirmed_pax || 0) : 0;
+      openModal('modal-guest');
+    }
+    async function saveGuest(e) {
+      e.preventDefault();
+      const id = document.getElementById('gst-id').value;
+      const payload = {
+        guest_name: document.getElementById('gst-name').value.trim(),
+        group_side: document.getElementById('gst-side').value,
+        rsvp_status: document.getElementById('gst-rsvp').value,
+        invited_count: Number(document.getElementById('gst-invited').value) || 1,
+        confirmed_pax: Number(document.getElementById('gst-confirmed').value) || 0
+      };
+      const res = id
+        ? await sb.from('guests').update(payload).eq('id', id)
+        : await sb.from('guests').insert([payload]);
+      if (res.error) return showToast(res.error.message);
+      closeModal('modal-guest');
+      showToast('Data tamu tersimpan!');
+      loadGuests();
+    }
+    async function deleteGuest(id) {
+      askConfirm('Hapus tamu ini?', async () => {
+        const { error } = await sb.from('guests').delete().eq('id', id);
+        if (error) return showToast(error.message);
+        loadGuests();
+      });
+    }
+
+    /* ==================== VENDOR ==================== */
+    async function loadVendors() {
+      const { data, error } = await sb.from('vendors').select('*').order('created_at', { ascending: false });
+      if (error) return showToast(error.message);
+      AppState.vendors = data || [];
+      renderVendors();
+    }
+    function renderVendors() {
+      const q = (document.getElementById('vnd-search').value || '').toLowerCase();
+      const status = document.getElementById('vnd-filter-status').value;
+      const totalContract = AppState.vendors.reduce((s, v) => s + Number(v.contract_amount || 0), 0);
+      const totalPaid = AppState.vendors.reduce((s, v) => s + Number(v.paid_amount || 0), 0);
+      document.getElementById('vnd-total').textContent = AppState.vendors.length;
+      document.getElementById('vnd-contract').textContent = formatIDR(totalContract);
+      document.getElementById('vnd-paid').textContent = formatIDR(totalPaid);
+      document.getElementById('vnd-rem').textContent = formatIDR(Math.max(0, totalContract - totalPaid));
+
+      const list = AppState.vendors.filter(v =>
+        (status === 'ALL' || (v.payment_status || 'BELUM BAYAR') === status) &&
+        (!q || `${v.vendor_name || ''} ${v.phone || ''}`.toLowerCase().includes(q))
+      );
+      document.getElementById('vnd-tbody').innerHTML = list.map(v => {
+        const contract = Number(v.contract_amount || 0);
+        const paid = Number(v.paid_amount || 0);
+        const rem = Math.max(0, contract - paid);
+        const st = v.payment_status || (paid >= contract && contract > 0 ? 'LUNAS' : (paid > 0 ? 'DP / CICILAN' : 'BELUM BAYAR'));
+        return `<tr>
+          <td><strong>${v.vendor_name}</strong><br><small style="color:var(--muted);">${v.phone || '-'}</small></td>
+          <td style="text-align:right;">${formatIDR(contract)}</td>
+          <td style="text-align:right;">${formatIDR(paid)}</td>
+          <td style="text-align:right;">${formatIDR(rem)}</td>
+          <td><span class="badge ${st === 'LUNAS' ? 'badge-ok' : ''}">${st}</span></td>
+          <td style="white-space:nowrap;">
+            <button class="btn btn-outline btn-sm" onclick="openVendorPayModal('${v.id}')">Bayar</button>
+            <button class="btn btn-outline btn-sm" onclick='openVendorModal(${JSON.stringify(v)})'>Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteVendor('${v.id}')">Hapus</button>
+          </td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--muted);">Belum ada vendor.</td></tr>';
+    }
+    function openVendorModal(v = null) {
+      document.getElementById('vnd-id').value = v ? v.id : '';
+      document.getElementById('vnd-name').value = v ? v.vendor_name : '';
+      document.getElementById('vnd-phone').value = v ? (v.phone || '') : '';
+      document.getElementById('vnd-contract-input').value = v ? Number(v.contract_amount || 0) : 0;
+      openModal('modal-vendor');
+    }
+    async function saveVendor(e) {
+      e.preventDefault();
+      const id = document.getElementById('vnd-id').value;
+      const payload = {
+        vendor_name: document.getElementById('vnd-name').value.trim(),
+        phone: document.getElementById('vnd-phone').value.trim(),
+        contract_amount: Number(document.getElementById('vnd-contract-input').value) || 0
+      };
+      const res = id
+        ? await sb.from('vendors').update(payload).eq('id', id)
+        : await sb.from('vendors').insert([payload]);
+      if (res.error) return showToast(res.error.message);
+      closeModal('modal-vendor');
+      showToast('Vendor tersimpan!');
+      loadVendors();
+    }
+    async function deleteVendor(id) {
+      askConfirm('Hapus vendor ini?', async () => {
+        const { error } = await sb.from('vendors').delete().eq('id', id);
+        if (error) return showToast(error.message);
+        loadVendors();
+      });
+    }
+    function openVendorPayModal(id) {
+      const v = AppState.vendors.find(x => String(x.id) === String(id));
+      if (!v) return;
+      document.getElementById('vpay-vendor-id').value = v.id;
+      document.getElementById('vpay-vendor-name').value = v.vendor_name;
+      document.getElementById('vpay-date').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('vpay-amount').value = Math.max(0, Number(v.contract_amount || 0) - Number(v.paid_amount || 0));
+      document.getElementById('vpay-desc').value = `Pembayaran Vendor: ${v.vendor_name}`;
+      openModal('modal-vendor-pay');
+    }
+    async function saveVendorPayment(e) {
+      e.preventDefault();
+      const payload = {
+        transaction_date: document.getElementById('vpay-date').value,
+        type: 'PENGELUARAN',
+        vendor_id: document.getElementById('vpay-vendor-id').value,
+        payment_method: document.getElementById('vpay-method').value,
+        amount: Number(document.getElementById('vpay-amount').value) || 0,
+        description: document.getElementById('vpay-desc').value.trim()
+      };
+      const { error } = await sb.from('finance_transactions').insert([payload]);
+      if (error) return showToast(error.message);
+      closeModal('modal-vendor-pay');
+      showToast('Pembayaran vendor tercatat!');
+      loadVendors();
+    }
+
+    async function loadVisiMisi() {
+      const { data } = await sb.from('settings').select('key,value').in('key', ['WEDDING_VISION', 'WEDDING_MISSION']);
+      (data || []).forEach(r => { AppState.settings[r.key] = r.value; });
+      const v = AppState.settings.WEDDING_VISION || '';
+      const m = AppState.settings.WEDDING_MISSION || '';
+      document.getElementById('vm-vision-preview').textContent = v || 'Belum ada visi yang ditulis.';
+      document.getElementById('vm-mission-preview').textContent = m || 'Belum ada misi yang ditulis.';
+      document.getElementById('vm-vision-input').value = v;
+      document.getElementById('vm-mission-input').value = m;
+    }
+
+    async function saveVisiMisi(e) {
+      e.preventDefault();
+      const v = document.getElementById('vm-vision-input').value.trim();
+      const m = document.getElementById('vm-mission-input').value.trim();
+      const { error } = await sb.from('settings').upsert([
+        { key: 'WEDDING_VISION', value: v },
+        { key: 'WEDDING_MISSION', value: m }
+      ], { onConflict: 'key' });
+      if (error) return showToast(error.message);
+      AppState.settings.WEDDING_VISION = v;
+      AppState.settings.WEDDING_MISSION = m;
+      document.getElementById('vm-vision-preview').textContent = v || 'Belum ada visi yang ditulis.';
+      document.getElementById('vm-mission-preview').textContent = m || 'Belum ada misi yang ditulis.';
+      showToast('Visi & Misi tersimpan!');
+    }
+
+    async function loadSettings() {
+      const { data } = await sb.from('settings').select('key,value');
+      (data || []).forEach(r => { AppState.settings[r.key] = r.value; });
+      document.getElementById('set-couple').value = AppState.settings.COUPLE_NAME || '';
+      document.getElementById('set-date').value = AppState.settings.WEDDING_DATE || '';
+      document.getElementById('set-venue').value = AppState.settings.VENUE_LOCATION || '';
+      document.getElementById('set-budget').value = AppState.settings.TOTAL_BUDGET_TARGET || 150000000;
+      document.getElementById('set-catering').value = AppState.settings.CATERING_COST_PER_PAX || 185000;
+      document.getElementById('set-buffer').value = AppState.settings.GUEST_BUFFER_PERCENT || 10;
+      const theme = AppState.settings.APP_THEME || localStorage.getItem('wp_theme') || 'ivory';
+      const themeEl = document.getElementById('set-theme');
+      if (themeEl) themeEl.value = theme;
+      applyTheme(theme);
+    }
+    async function saveSettings(e) {
+      e.preventDefault();
+      const theme = (document.getElementById('set-theme') && document.getElementById('set-theme').value) || 'ivory';
+      const rows = [
+        { key: 'COUPLE_NAME', value: document.getElementById('set-couple').value.trim() },
+        { key: 'WEDDING_DATE', value: document.getElementById('set-date').value },
+        { key: 'VENUE_LOCATION', value: document.getElementById('set-venue').value.trim() },
+        { key: 'TOTAL_BUDGET_TARGET', value: String(Number(document.getElementById('set-budget').value) || 0) },
+        { key: 'CATERING_COST_PER_PAX', value: String(Number(document.getElementById('set-catering').value) || 0) },
+        { key: 'GUEST_BUFFER_PERCENT', value: String(Number(document.getElementById('set-buffer').value) || 0) },
+        { key: 'APP_THEME', value: theme }
+      ];
+      const { error } = await sb.from('settings').upsert(rows, { onConflict: 'key' });
+      if (error) return showToast(error.message);
+      rows.forEach(r => { AppState.settings[r.key] = r.value; });
+      applyTheme(theme);
+      showToast('Pengaturan & tema tersimpan!');
+    }
+
+    async function exportTableFromSupabase(table) {
+      const { data, error } = await sb.from(table).select('*');
+      if (error) return showToast(error.message);
+      exportCSV(table, data || []);
+    }
+    function exportCSV(filename, rows) {
+      if (!rows || !rows.length) return showToast('Tidak ada data untuk diekspor.');
+      const headers = Object.keys(rows[0]);
+      const csv = [headers.join(','), ...rows.map(r => headers.map(h => `"${String(r[h] ?? '').replace(/"/g, '""')}"`).join(','))].join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+      a.download = `${filename}.csv`; a.click();
+    }
+
+    /* ==================== HELPER UI ==================== */
+    function formatIDR(num) {
+      return 'Rp ' + (Number(num) || 0).toLocaleString('id-ID');
+    }
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('hidden');
+    }
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('hidden');
+    }
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      if (!t) return;
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => t.classList.add('hidden'), 3200);
+    }
+    function askConfirm(text, onYes) {
+      document.getElementById('confirm-text').textContent = text;
+      AppState._confirmCb = onYes;
+      openModal('modal-confirm');
+    }
+    document.getElementById('btn-confirm-yes').addEventListener('click', async () => {
+      closeModal('modal-confirm');
+      if (typeof AppState._confirmCb === 'function') {
+        const cb = AppState._confirmCb;
+        AppState._confirmCb = null;
+        await cb();
+      }
+    });
+
+    (async function bootstrapApp() {
+      applyTheme(localStorage.getItem('wp_theme') || 'ivory');
+      const { data: { session } } = await sb.auth.getSession();
+      if (session) await initSession(session);
+      else lucide.createIcons();
+    })();
+  </script>
+</body>
+</html>
