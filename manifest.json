@@ -1,0 +1,18 @@
+{
+  "name": "My Wedding Planner",
+  "short_name": "Wedding Plan",
+  "description": "Aplikasi Perencanaan Pernikahan",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#FAF8F5",
+  "theme_color": "#1E2D2F",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/3656/3656847.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
